@@ -1,0 +1,80 @@
+{
+  "name": "Health Chatbot Logging Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"]
+      },
+      "id": "trigger_health",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.message.text.split(' ')[0] }}", "value2": "/log" },
+            { "value1": "={{ $json.message.text.split(' ')[0] }}", "value2": "/track" },
+            { "value1": "={{ $json.message.text.split(' ')[0] }}", "value2": "/edit" },
+            { "value1": "={{ $json.message.text.split(' ')[0] }}", "value2": "/delete" }
+          ]
+        }
+      },
+      "id": "switch_command",
+      "name": "Command Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [360, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "none",
+        "method": "POST",
+        "url": "http://localhost:3000/api/meals",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "user_id", "value": "={{ $('Telegram Trigger').item.json.message.from.id }}" },
+            { "name": "name", "value": "={{ $('Telegram Trigger').item.json.message.text.split(' ').slice(1, -1).join(' ') }}" },
+            { "name": "calories", "value": "={{ parseInt($('Telegram Trigger').item.json.message.text.split(' ').pop()) }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "http_log",
+      "name": "Backend /api/meals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [620, 100]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "Success! Logged {{ $json.meal.name }} with {{ $json.meal.calories }} kcal.",
+        "replyMarkup": "none"
+      },
+      "id": "msg_success",
+      "name": "Send Telegram Result",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [880, 100]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [ [ { "node": "Command Switch", "type": "main", "index": 0 } ] ]
+    },
+    "Command Switch": {
+      "main": [
+        [ { "node": "Backend /api/meals", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Backend /api/meals": {
+      "main": [
+        [ { "node": "Send Telegram Result", "type": "main", "index": 0 } ]
+      ]
+    }
+  }
+}
