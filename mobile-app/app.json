@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "CalorAI Mobile",
+    "slug": "calorai-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light"
+  }
+}
