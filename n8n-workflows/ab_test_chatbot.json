@@ -1,0 +1,159 @@
+{
+  "name": "CalorAI A/B Test Chatbot + Health Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"]
+      },
+      "id": "9e1c45f4-3fc6-455b-b924-f7e2a9e22cc8",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.message.text }}",
+              "operation": "startsWith",
+              "value2": "/start"
+            }
+          ]
+        }
+      },
+      "id": "db8cf885-3e2a-4318-ba20-1e5f8f830cbf",
+      "name": "Is /start?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [360, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://statsigapi.net/v1/get_experiment",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "user", "value": "={{ { userID: $json.message.from.id.toString() } }}" },
+            { "name": "experimentName", "value": "calorai_onboarding_flow" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e02b0c48-fb8d-472e-8d81-da991fdfca3a",
+      "name": "Get Statsig A/B Group",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [620, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.group }}", "value2": "Test" }
+          ]
+        }
+      },
+      "id": "switch_statsig",
+      "name": "Control vs Test?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [880, 200]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.from.id }}",
+        "text": "Welcome to CalorAI! Type /log <food> <calories> to track your meals.",
+        "replyMarkup": "none"
+      },
+      "id": "msg_control",
+      "name": "Send Control Msg",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1140, 100]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.from.id }}",
+        "text": "Welcome to CalorAI! \n\nLet's get you set up to hit your health goals. First, what time do you usually have dinner?",
+        "replyMarkup": "none"
+      },
+      "id": "msg_test",
+      "name": "Send Test Msg",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "none",
+        "method": "POST",
+        "url": "http://localhost:3000/api/users",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "id", "value": "={{ $('Telegram Trigger').item.json.message.from.id }}" },
+            { "name": "ab_group", "value": "={{ $json.group }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "log_event_backend",
+      "name": "Log Assignment to Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1340, 200]
+    },
+    {
+      "parameters": {
+        "authentication": "none",
+        "method": "POST",
+        "url": "http://localhost:3000/api/events",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "user_id", "value": "={{ $('Telegram Trigger').item.json.message.from.id }}" },
+            { "name": "event_name", "value": "ab_group_assigned" },
+            { "name": "metadata", "value": "={{ { group: $json.group } }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "track_event",
+      "name": "Track Analytics Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1560, 200]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [ [ { "node": "Is /start?", "type": "main", "index": 0 } ] ]
+    },
+    "Is /start?": {
+      "main": [
+        [ { "node": "Get Statsig A/B Group", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Get Statsig A/B Group": {
+      "main": [
+        [ { "node": "Control vs Test?", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Control vs Test?": {
+      "main": [
+        [ { "node": "Send Test Msg", "type": "main", "index": 0 }, { "node": "Log Assignment to Backend", "type": "main", "index": 0 } ],
+        [ { "node": "Send Control Msg", "type": "main", "index": 0 }, { "node": "Log Assignment to Backend", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Log Assignment to Backend": {
+      "main": [
+        [ { "node": "Track Analytics Event", "type": "main", "index": 0 } ]
+      ]
+    }
+  }
+}
