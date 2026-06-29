@@ -16,7 +16,11 @@
     "socket.io-client": "^4.7.5"
   },
   "devDependencies": {
-    "@babel/core": "^7.20.0"
+    "@babel/core": "^7.20.0",
+    "@expo/cli": "^0.18.27"
+  },
+  "overrides": {
+    "@expo/cli": "^0.18.27"
   },
   "private": true
 }

@@ -16,8 +16,8 @@
         "conditions": {
           "string": [
             {
-              "value1": "={{ $json.message.text }}",
-              "operation": "startsWith",
+              "value1": "={{ ($json.message.text || '').trim().split(' ')[0].split('@')[0] }}",
+              "operation": "equals",
               "value2": "/start"
             }
           ]
@@ -58,6 +58,9 @@
           ]
         }
       },
+      "options": {
+        "fallbackOutput": "extra"
+      },
       "id": "switch_statsig",
       "name": "Control vs Test?",
       "type": "n8n-nodes-base.switch",
@@ -66,7 +69,7 @@
     },
     {
       "parameters": {
-        "chatId": "={{ $json.message.from.id }}",
+        "chatId": "={{ ($('Telegram Trigger').item.json.message.chat.id || $('Telegram Trigger').item.json.message.from.id).toString() }}",
         "text": "Welcome to CalorAI! Type /log <food> <calories> to track your meals.",
         "replyMarkup": "none"
       },
@@ -78,7 +81,7 @@
     },
     {
       "parameters": {
-        "chatId": "={{ $json.message.from.id }}",
+        "chatId": "={{ ($('Telegram Trigger').item.json.message.chat.id || $('Telegram Trigger').item.json.message.from.id).toString() }}",
         "text": "Welcome to CalorAI! \n\nLet's get you set up to hit your health goals. First, what time do you usually have dinner?",
         "replyMarkup": "none"
       },
